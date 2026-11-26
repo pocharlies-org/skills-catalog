@@ -1,0 +1,27 @@
+skills-catalog
+Copyright 2026 pocharlies-org
+
+Este producto se distribuye bajo la licencia Apache-2.0 (LICENSE). Incluye skills de terceros, copiadas o
+referenciadas (las fichas solo enlazan su repo de origen y no copian su contenido). Cada una conserva su licencia:
+
+Copias incluidas en plugins/catalogo/skills/:
+
+- design-taste-frontend-v1, full-output-enforcement, gpt-taste, high-end-visual-design, image-to-code,
+  imagegen-frontend-mobile, imagegen-frontend-web, industrial-brutalist-ui, minimalist-ui, stitch-design-taste
+  De https://github.com/Leonxlnx/taste-skill — MIT License, Copyright (c) Leonxlnx.
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files, to deal in the Software without restriction, subject to the inclusion of the copyright
+  notice and this permission notice in all copies or substantial portions of the Software. THE SOFTWARE IS
+  PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+- faceless-explainer, general-video, hyperframes-audio, hyperframes-core, hyperframes-keyframes, hyperframes-studio,
+  motion-graphics, pr-to-video, product-launch-video
+  De https://github.com/heygen-com/hyperframes — Apache License 2.0, Copyright HeyGen.
+  Modificadas: frontmatter adaptado al formato del catálogo.
+
+Fichas (solo el enlace al origen; el contenido se lee de su repo al cargarlas):
+
+- arjun988/blender-skills (MIT) · GoogleChrome/modern-web-guidance (Apache-2.0) · Leonxlnx/taste-skill (MIT) ·
+  heygen-com/hyperframes (Apache-2.0) · anthropics/skills, frontend-design (Apache-2.0) · tt-a1i/archify (Apache-2.0) ·
+  latent-spaces/brag (MIT) · mattpocock/skills (MIT) · skinnye/3d-web-pack (MIT) · cloudflare/security-audit-skill (MIT) ·
+  twostraws/SwiftUI-Agent-Skill (MIT) · pocharlies-org/hermes-agent (MIT)

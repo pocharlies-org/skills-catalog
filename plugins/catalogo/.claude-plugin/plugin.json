@@ -1,0 +1,10 @@
+{
+  "name": "catalogo",
+  "version": "0.1.0+dc7f8e360021",
+  "description": "Skills genéricas y el MCP skills (skill_search, skill_load) para buscarlas y cargarlas bajo demanda",
+  "author": {
+    "name": "pocharlies-org"
+  },
+  "license": "Apache-2.0",
+  "repository": "https://github.com/pocharlies-org/skills-catalog"
+}

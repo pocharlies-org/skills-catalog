@@ -1,0 +1,14 @@
+{
+  "name": "skills-catalog",
+  "owner": {
+    "name": "pocharlies-org"
+  },
+  "description": "Catálogo abierto de skills para Claude Code: búsqueda y carga bajo demanda con un servidor MCP local",
+  "plugins": [
+    {
+      "name": "catalogo",
+      "source": "./plugins/catalogo",
+      "description": "Skills genéricas (diseño web, vídeo, 3D con Blender, frontend) y el MCP skills para buscarlas y cargarlas"
+    }
+  ]
+}

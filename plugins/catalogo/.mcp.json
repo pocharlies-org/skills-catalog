@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "skills": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--no-project", "--with", "mcp==1.30.0", "--with", "httpx==0.28.1", "--with", "pyyaml==6.0.2",
+               "python", "-m", "skills_mcp.server"],
+      "env": {
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}",
+        "CATALOGO_DIR": "${CLAUDE_PLUGIN_ROOT}:${SKILLS_CATALOGO_EXTRA:-}"
+      }
+    }
+  }
+}
