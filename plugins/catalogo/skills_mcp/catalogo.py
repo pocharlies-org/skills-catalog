@@ -145,25 +145,28 @@ def desde_dir(raices):
     return cargar
 
 
+def leer_tarball(datos):
+    """(textos, texto de _fuentes.yaml, ficheros) del tarball de una rama; también lo lee el panel privado (SC-6842)."""
+    textos, fuentes, ficheros = {}, None, {}
+    with tarfile.open(fileobj=io.BytesIO(datos), mode="r:gz") as t:
+        for m in t.getmembers():
+            partes = m.name.split("/")  # <raiz>/skills/<nombre>/SKILL.md y <raiz>/skills/<nombre>/<ruta>
+            if not m.isfile() or len(partes) < 3 or partes[1] != "skills":
+                continue
+            if len(partes) == 3 and partes[2] == "_fuentes.yaml":
+                fuentes = t.extractfile(m).read().decode("utf-8")
+            elif len(partes) >= 4 and not partes[2].startswith((".", "_")):
+                rel = "/".join(partes[3:])
+                if rel == "SKILL.md":
+                    textos[partes[2]] = t.extractfile(m).read().decode("utf-8")
+                elif es_apoyo(rel):
+                    ficheros.setdefault(partes[2], {})[rel] = t.extractfile(m).read()
+    return textos, fuentes, ficheros
+
+
 def desde_tarball(gh, rama="main"):
     """Cargador sobre el tarball de la rama principal del catálogo (GitHub, en memoria)."""
-    def cargar():
-        textos, fuentes, ficheros = {}, None, {}
-        with tarfile.open(fileobj=io.BytesIO(gh.tarball(rama)), mode="r:gz") as t:
-            for m in t.getmembers():
-                partes = m.name.split("/")  # <raiz>/skills/<nombre>/SKILL.md y <raiz>/skills/<nombre>/<ruta>
-                if not m.isfile() or len(partes) < 3 or partes[1] != "skills":
-                    continue
-                if len(partes) == 3 and partes[2] == "_fuentes.yaml":
-                    fuentes = t.extractfile(m).read().decode("utf-8")
-                elif len(partes) >= 4 and not partes[2].startswith((".", "_")):
-                    rel = "/".join(partes[3:])
-                    if rel == "SKILL.md":
-                        textos[partes[2]] = t.extractfile(m).read().decode("utf-8")
-                    elif es_apoyo(rel):
-                        ficheros.setdefault(partes[2], {})[rel] = t.extractfile(m).read()
-        return construir(textos, fuentes, ficheros)
-    return cargar
+    return lambda: construir(*leer_tarball(gh.tarball(rama)))
 
 
 class Catalogo:

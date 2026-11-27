@@ -7,6 +7,13 @@ agencia, vídeo con HyperFrames, 3D con Blender, frontend moderno, diagramas de 
 > **Generado, de solo lectura.** Este repo lo genera un proceso a partir de un catálogo privado; no se edita a mano y
 > no acepta PRs. Cada versión es un tag.
 
+## Explorar
+
+La web del repo (GitHub Pages, carpeta `docs/`) lista todas las skills de este tag: búsqueda por texto, filtros por
+tema, rol, estado, origen y fuente, recuentos por categoría, la ficha de cada una con su comando de instalación y las
+novedades frente al tag anterior. Los mismos datos, en `docs/catalog.json`. Sin datos de uso ni telemetría: el plugin
+local no envía nada a ningún sitio.
+
 ## Instalar
 
 Necesitas [`uv`](https://docs.astral.sh/uv/) (el servidor MCP corre con `uv run`, con sus dependencias fijadas).

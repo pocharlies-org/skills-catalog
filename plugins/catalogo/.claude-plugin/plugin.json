@@ -1,6 +1,6 @@
 {
   "name": "catalogo",
-  "version": "0.1.0+dc7f8e360021",
+  "version": "0.1.0+eface6d49ce3",
   "description": "Skills genéricas y el MCP skills (skill_search, skill_load) para buscarlas y cargarlas bajo demanda",
   "author": {
     "name": "pocharlies-org"

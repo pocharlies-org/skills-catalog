@@ -9,14 +9,23 @@ Transporte stdio (en casa lo lanza mcp-stdio-pool-bridge en el pod; instalado co
 las respuestas de error son `error <codigo>` y las de aviso `aviso: <codigo>`, en línea propia.
 Configuración por entorno: CATALOGO_DIR (catálogos en disco, separados por `:`; gana la ruta posterior), CATALOGO_REPO, GITHUB_TOKEN_FILE,
 SKILLS_WRITE_TOKEN_FILE (propuestas), LITELLM_URL y LITELLM_KEY (embeddings; sin ellas, búsqueda solo de texto),
-SKILLS_RECONOCIDOS (repos de skills para skill_buscar, separados por `:`).
+SKILLS_RECONOCIDOS (repos de skills para skill_buscar, separados por `:`), SKILLS_USO_LOG (uso, abajo).
+
+Uso (SC-6842): con SKILLS_USO_LOG (una ruta), una línea JSON por tools/call con ts, tool, skill o query, results,
+duration_ms, ok, error, session y user. Solo lo define el Deployment de casa; el plugin local por stdio no escribe nada
+ni llama a ningún sitio. `user` y `session` los pone el puente HTTP, nunca el cliente: ver `_quien`.
 """
 import base64
+import datetime
+import functools
 import hashlib
+import inspect
+import json
 import logging
 import os
 import posixpath
 import re
+import sys
 import time
 from collections import deque
 
@@ -45,6 +54,12 @@ TEMA_MAX, CANDIDATAS_MAX = 120, 5
 SHA_COMMIT = re.compile(r"[0-9a-f]{40}")
 # Repos de skills reconocidos: la búsqueda pasa por ellos antes que por GitHub entero (SC-4383).
 RECONOCIDOS = tuple(r for r in os.environ.get("SKILLS_RECONOCIDOS", "anthropics/skills").split(":") if r)
+# En casa, /proc/1/fd/1: el stdout del contenedor, porque el stderr del hijo lo reescribe el puente con su prefijo.
+USO_LOG = os.environ.get("SKILLS_USO_LOG")
+USO_TEXTO_MAX = 200  # la línea entera queda bajo PIPE_BUF (4096): un write atómico, sin mezclarse con el puente
+# shortcut: la sesión sale del id que pone mcp-stdio-pool-bridge (pool_<n>_<sesión>_<id>); si el puente cambia su
+# forma, `session` queda null y el resto de la línea sigue (pasarla por _meta en el puente si hace falta más).
+SESION_PUENTE = re.compile(r"^pool_\d+_([0-9a-f-]{36})_")
 
 mcp = FastMCP("skills", instructions=(
     "Catálogo de skills. skill_search encuentra; skill_load trae el SKILL.md entero; "
@@ -71,6 +86,65 @@ def _cuota_libre():
     return len(_recientes) < PROPUESTAS_HORA
 
 
+def _quien():
+    """(user, session) de la petición en curso. El usuario es el `x-user-name` (o `x-user-sub`) que el puente pone en
+    `_meta` desde las cabeceras que sella la gateway con el JWT validado, y el puente borra las que traiga el cliente."""
+    try:
+        ctx = mcp._mcp_server.request_context
+    except LookupError:  # llamada directa, fuera de una petición MCP (tests)
+        return None, None
+    extra = (ctx.meta.model_extra or {}) if ctx.meta else {}
+    sesion = SESION_PUENTE.match(str(ctx.request_id))
+    return extra.get("x-user-name") or extra.get("x-user-sub") or None, sesion.group(1) if sesion else None
+
+
+def _uso_escribir(linea):
+    try:
+        fd = os.open(USO_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            os.write(fd, linea.encode("utf-8"))
+        finally:
+            os.close(fd)
+    except OSError as e:  # el uso nunca tumba una tool
+        print(f"uso: no se escribe ({type(e).__name__})", file=sys.stderr)
+
+
+def _uso(campo):
+    """Decora una tool: tras cada llamada, con USO_LOG, su línea de uso. `campo`: `skill` o `query`, el valor del
+    primer argumento. results = líneas «- » de la salida (search, buscar) o 1/0 (load, propose)."""
+    def decorar(fn):
+        firma = inspect.signature(fn)
+
+        @functools.wraps(fn)
+        def tool(*a, **kw):
+            if not USO_LOG:
+                return fn(*a, **kw)
+            t0, salida, error = time.monotonic(), "", None
+            try:
+                salida = fn(*a, **kw)
+                return salida
+            except Exception as e:
+                error = type(e).__name__
+                raise
+            finally:
+                if error is None and salida.startswith("error "):
+                    error = salida.split()[1].rstrip(":")
+                user, sesion = _quien()
+                valor = str(next(iter(firma.bind_partial(*a, **kw).arguments.values()), ""))[:USO_TEXTO_MAX]
+                listadas = sum(1 for ln in salida.splitlines() if ln.startswith("- "))
+                # CONTRACT: skills.uso.tools_call.v1
+                _uso_escribir(json.dumps({
+                    "ev": "skills.tools_call",
+                    "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
+                    "tool": fn.__name__, campo: valor,
+                    "results": listadas if campo == "query" else int(error is None),
+                    "duration_ms": round((time.monotonic() - t0) * 1000),
+                    "ok": error is None, "error": error, "session": sesion, "user": user,
+                }, ensure_ascii=False) + "\n")
+        return tool
+    return decorar
+
+
 def _skill_md(nombre, description, origen, cuerpo, origen_url=None):
     fm = {"name": nombre, "description": description, "estado": "candidata", "origen": origen,
           **({"origen_url": origen_url} if origen_url else {}), "version": 1}
@@ -79,6 +153,7 @@ def _skill_md(nombre, description, origen, cuerpo, origen_url=None):
 
 
 @mcp.tool()
+@_uso("query")
 def skill_search(consulta: str, estado: str = "vigentes", limite: int = LIMITE_DEFECTO) -> str:
     """Busca skills del catálogo por texto libre (BM25 y, si hay embeddings, similitud semántica).
 
@@ -125,6 +200,7 @@ def _cabecera(rel, datos):
 
 
 @mcp.tool()
+@_uso("skill")
 def skill_load(nombre: str, ruta: str = "", sha: str = "") -> str:
     """Devuelve el SKILL.md entero de una skill. Las fichas se leen de su repo de origen; si su contenido
     ya no coincide con el registrado, la respuesta lleva `aviso: ficha_desactualizada`.
@@ -186,6 +262,7 @@ def skill_load(nombre: str, ruta: str = "", sha: str = "") -> str:
 
 
 @mcp.tool()
+@_uso("skill")
 def skill_propose(nombre: str, description: str, cuerpo: str, origen: str = "claude") -> str:
     """Propone una skill nueva como candidata: abre una PR contra el catálogo, que decide quien lo mantiene. Devuelve la URL
     de la PR (o el mismo error)."""
@@ -255,6 +332,7 @@ def _candidata_externa(snap, gh, repo, ruta, rama):
 
 
 @mcp.tool()
+@_uso("query")
 def skill_buscar(tema: str, limite: int = 3) -> str:
     """Busca skills externas sobre un tema que el catálogo no cubre (API pública de GitHub: primero
     los repos de skills reconocidos, luego la búsqueda general) y las registra como candidatas con
